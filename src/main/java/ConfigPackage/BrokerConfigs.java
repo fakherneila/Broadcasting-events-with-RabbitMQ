@@ -1,3 +1,4 @@
+// ConfigPackage/BrokerConfigs.java
 package ConfigPackage;
 
 import com.rabbitmq.client.Channel;
@@ -8,33 +9,35 @@ import java.util.concurrent.TimeoutException;
 
 public class BrokerConfigs {
 
+    private static final String EXCHANGE_NAME = "notificationExchange";
+    private static final String[] QUEUES = {
+            "billingQueue",
+            "deliveryQueue",
+            "inventoryQueue"
+    };
+
     public static void main(String[] args) throws IOException, TimeoutException {
-        // 1. Création d'une instance de ConnectionFactory qui permet de configurer les paramètres de connexion à RabbitMQ
         ConnectionFactory factory = new ConnectionFactory();
-
-        // 2. Définition de l'adresse "localhost" du serveur RabbitMQ
         factory.setHost("localhost");
-
-        // 3. Définition du port par défaut de RabbitMQ (5672 pour les connexions AMQP)
         factory.setPort(5672);
 
-        // 4. Création d'une nouvelle connexion entre ce programme et RabbitMQ en utilisant la configuration de la factory
-        Connection connection = factory.newConnection();
+        try (Connection connection = factory.newConnection();
+             Channel channel = connection.createChannel()) {
 
-        // 5. Ouverture d'un canal de communication (Channel) sur cette connexion
-        Channel channel = connection.createChannel();
+            // 1. Créer un échange de type FANOUT
+            channel.exchangeDeclare(EXCHANGE_NAME, "fanout", true);
 
-        // 6. Création d'une file de messages nommée "Welcome-Queue"
-        String queue_name = "Welcome-Queue";
-        channel.queueDeclare(queue_name, false, false, false, null);
+            // 2. Créer les 3 files d'attente
+            for (String queue : QUEUES) {
+                channel.queueDeclare(queue, true, false, false, null);
+                // 3. Lier chaque file à l’échange
+                channel.queueBind(queue, EXCHANGE_NAME, "");
+                System.out.println("File '" + queue + "' liée à l’échange '" + EXCHANGE_NAME + "'");
+            }
 
-        // 7. Affichage dans la console pour confirmer la création de la queue
-        System.out.println("\"Welcome-Queue\" is successfully created!");
-
-        // 8. Fermeture du canal pour libérer les ressources
-        channel.close();
-
-        // 9. Fermeture de la connexion au serveur RabbitMQ
-        connection.close();
+            System.out.println("\nConfiguration terminée avec succès !");
+            System.out.println("Échange : " + EXCHANGE_NAME + " (type fanout)");
+            System.out.println("Files créées : " + String.join(", ", QUEUES));
+        }
     }
 }
